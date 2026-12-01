@@ -1,0 +1,2964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WOBBLE STRIKE: JOINED RAGDOLL – GamerKie Edition</title>
+  <!-- Load Matter.js Physics Engine from reliable CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+  <style>
+    /* =========================================================================
+       CORE VIEWPORT & IFRAME LOCKING STYLES
+       ========================================================================= */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b0f19;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #f8fafc;
+      touch-action: none;
+    }
+
+    #game-wrapper {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 25%, #1e293b 0%, #090d16 100%);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* =========================================================================
+       TOP HUD BAR
+       ========================================================================= */
+    #hud-bar {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 20;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      backdrop-filter: blur(8px);
+      padding: 6px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      white-space: nowrap;
+    }
+
+    .hud-level-title {
+      color: #38bdf8;
+      max-width: 190px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hud-btn {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #f8fafc;
+      padding: 7px 11px;
+      border-radius: 11px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      background: #334155;
+      border-color: #38bdf8;
+    }
+
+    .hud-btn:active {
+      transform: scale(0.94);
+    }
+
+    .integrity-bar-wrap {
+      width: 68px;
+      height: 10px;
+      background: #1e293b;
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+
+    #integrity-fill {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #22c55e, #4ade80);
+      transition: width 0.2s ease, background 0.2s ease;
+    }
+
+    /* =========================================================================
+       STAGE CLEAR & STATUS TOAST BANNER
+       ========================================================================= */
+    #banner-overlay {
+      position: absolute;
+      top: 68px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.95), rgba(5, 150, 105, 0.95));
+      border: 2px solid #a7f3d0;
+      padding: 12px 26px;
+      border-radius: 16px;
+      text-align: center;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 25;
+    }
+
+    #banner-overlay.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #banner-title {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      color: #ffffff;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    }
+
+    #banner-sub {
+      font-size: 13px;
+      font-weight: 600;
+      color: #ecfdf5;
+      margin-top: 2px;
+    }
+
+    /* =========================================================================
+       TOUCH / ON-SCREEN CONTROLS
+       ========================================================================= */
+    #touch-controls {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .touch-cluster {
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .touch-btn {
+      width: 62px;
+      height: 62px;
+      border-radius: 18px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 2px solid rgba(148, 163, 184, 0.35);
+      backdrop-filter: blur(6px);
+      color: #f8fafc;
+      font-size: 22px;
+      font-weight: 900;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.1s ease, border-color 0.1s ease;
+    }
+
+    .touch-btn span.lbl {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      opacity: 0.85;
+      margin-top: 2px;
+    }
+
+    .touch-btn.active, .touch-btn:active {
+      transform: scale(0.91);
+      background: rgba(56, 189, 248, 0.35);
+      border-color: #38bdf8;
+    }
+
+    .touch-btn.jump-btn {
+      width: 68px;
+      height: 68px;
+      border-color: rgba(52, 211, 153, 0.45);
+    }
+
+    .touch-btn.jump-btn.active, .touch-btn.jump-btn:active {
+      background: rgba(16, 185, 129, 0.4);
+      border-color: #34d399;
+    }
+
+    .touch-btn.grab-btn {
+      border-color: rgba(251, 191, 36, 0.45);
+    }
+
+    .touch-btn.grab-btn.active, .touch-btn.grab-btn:active {
+      background: rgba(245, 158, 11, 0.4);
+      border-color: #fbbf24;
+    }
+
+    /* =========================================================================
+       MODALS (START SCREEN, LEVEL SELECT, SKINS, ERROR GUARD)
+       ========================================================================= */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 10, 19, 0.82);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+      opacity: 1;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-backdrop.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      background: linear-gradient(160deg, #1e293b 0%, #0f172a 100%);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 24px;
+      padding: 24px;
+      width: 100%;
+      max-width: 540px;
+      max-height: 88vh;
+      overflow-y: auto;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+      text-align: center;
+    }
+
+    .brand-badge {
+      display: inline-block;
+      background: linear-gradient(90deg, #f59e0b, #ef4444);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      padding: 5px 14px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
+    }
+
+    .game-title {
+      font-size: clamp(24px, 5vw, 36px);
+      font-weight: 900;
+      line-height: 1.12;
+      background: linear-gradient(180deg, #ffffff 0%, #94a3b8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+
+    .game-subtitle {
+      font-size: 14px;
+      color: #38bdf8;
+      font-weight: 700;
+      margin-bottom: 18px;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 15px 24px;
+      border-radius: 16px;
+      border: none;
+      background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+      color: #ffffff;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(34, 197, 94, 0.4);
+      transition: transform 0.12s ease, filter 0.15s ease;
+      margin-bottom: 12px;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .secondary-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .sec-btn {
+      padding: 12px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(30, 41, 59, 0.85);
+      color: #f8fafc;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .sec-btn:hover {
+      background: #334155;
+      border-color: #38bdf8;
+    }
+
+    .controls-hint {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 14px;
+      padding: 12px;
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.55;
+      text-align: left;
+    }
+
+    .controls-hint strong {
+      color: #38bdf8;
+    }
+
+    /* Level Grid */
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+      gap: 10px;
+      margin: 16px 0;
+      text-align: left;
+    }
+
+    .lvl-card {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 14px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+      position: relative;
+    }
+
+    .lvl-card:hover:not(.locked) {
+      transform: translateY(-2px);
+      border-color: #38bdf8;
+    }
+
+    .lvl-card.locked {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .lvl-card.active-lvl {
+      border-color: #22c55e;
+      box-shadow: 0 0 0 1px #22c55e;
+    }
+
+    .lvl-num {
+      font-size: 11px;
+      font-weight: 800;
+      color: #38bdf8;
+      text-transform: uppercase;
+    }
+
+    .lvl-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin: 2px 0 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lvl-meta {
+      font-size: 11px;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Skin Cards */
+    .skin-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .skin-card {
+      background: rgba(30, 41, 59, 0.9);
+      border: 2px solid rgba(148, 163, 184, 0.25);
+      border-radius: 16px;
+      padding: 12px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+      text-align: center;
+    }
+
+    .skin-card:hover {
+      transform: translateY(-2px);
+      border-color: #38bdf8;
+    }
+
+    .skin-card.equipped {
+      border-color: #22c55e;
+      background: rgba(20, 83, 45, 0.35);
+    }
+
+    .skin-swatch {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      margin: 0 auto 8px;
+      border: 3px solid #fff;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+    }
+
+    .skin-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+
+    .skin-status {
+      font-size: 11px;
+      font-weight: 700;
+      margin-top: 4px;
+      color: #fbbf24;
+    }
+
+    .skin-card.equipped .skin-status {
+      color: #4ade80;
+    }
+
+    @media (max-width: 600px) {
+      .hud-pill {
+        padding: 5px 8px;
+        font-size: 11px;
+      }
+      .hud-btn {
+        padding: 6px 8px;
+        font-size: 11px;
+      }
+      .touch-btn {
+        width: 56px;
+        height: 56px;
+        font-size: 20px;
+      }
+      .touch-btn.jump-btn {
+        width: 62px;
+        height: 62px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <!-- Main High-DPI Game Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Top Heads-Up Display -->
+    <div id="hud-bar">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span id="hud-level" class="hud-level-title">LVL 1: First Steps</span>
+        </div>
+        <div class="hud-pill" title="Stage Timer">
+          <span>⏱️</span>
+          <span id="hud-timer">00:00</span>
+        </div>
+        <div class="hud-pill" title="Coins / Stars Collected">
+          <span>⭐</span>
+          <span id="hud-coins">0</span>
+        </div>
+        <div class="hud-pill" title="Ragdoll Integrity">
+          <span>❤️</span>
+          <div class="integrity-bar-wrap">
+            <div id="integrity-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <button class="hud-btn" id="btn-restart" title="Restart Level (R)">🔄 Restart</button>
+        <button class="hud-btn" id="btn-levels" title="Select Level">🗺️ Levels</button>
+        <button class="hud-btn" id="btn-skins" title="Customize Ragdoll Skin">🎭 Skins</button>
+        <button class="hud-btn" id="btn-sound" title="Toggle Sound">🔊</button>
+      </div>
+    </div>
+
+    <!-- Stage Clear / Checkpoint Notification Banner -->
+    <div id="banner-overlay">
+      <div id="banner-title">STAGE CLEAR!</div>
+      <div id="banner-sub">Advancing to next stage...</div>
+    </div>
+
+    <!-- Responsive Touch / On-Screen Controls -->
+    <div id="touch-controls">
+      <div class="touch-cluster">
+        <button class="touch-btn" id="touch-left" aria-label="Move Left">◀<span class="lbl">LEFT</span></button>
+        <button class="touch-btn" id="touch-right" aria-label="Move Right">▶<span class="lbl">RIGHT</span></button>
+      </div>
+      <div class="touch-cluster">
+        <button class="touch-btn grab-btn" id="touch-grab" aria-label="Grab or Push">✊<span class="lbl">GRAB</span></button>
+        <button class="touch-btn jump-btn" id="touch-jump" aria-label="Jump">▲<span class="lbl">JUMP</span></button>
+      </div>
+    </div>
+
+    <!-- Start / Title Screen Modal -->
+    <div class="modal-backdrop" id="start-modal">
+      <div class="modal-card">
+        <div class="brand-badge">GamerKie Presents</div>
+        <h1 class="game-title">WOBBLE STRIKE:<br>JOINED RAGDOLL</h1>
+        <div class="game-subtitle">GamerKie Edition • Physics Action Platformer</div>
+
+        <button class="primary-btn" id="btn-play-start">▶ PLAY CAMPAIGN</button>
+
+        <div class="secondary-row">
+          <button class="sec-btn" id="btn-open-levels-start">🗺️ LEVEL SELECT</button>
+          <button class="sec-btn" id="btn-open-skins-start">🎭 RAGDOLL SKINS</button>
+        </div>
+
+        <div class="controls-hint">
+          <strong>Desktop Controls:</strong> <b>A / D</b> or <b>◀ / ▶</b> to Run & Lean • <b>W / Space / ▲</b> to Jump • <b>E / F</b> to Grab/Push Crates • <b>R</b> to Quick-Restart.<br>
+          <strong>Mobile / Touch:</strong> Use the on-screen tactile buttons to steer, jump, and grab crates onto switches!
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Selector Modal -->
+    <div class="modal-backdrop hidden" id="levels-modal">
+      <div class="modal-card">
+        <div class="brand-badge">Stage Select</div>
+        <h2 class="game-title" style="font-size: 24px;">CHOOSE YOUR STAGE</h2>
+        <p style="font-size: 12px; color: #94a3b8; margin-bottom: 6px;">Clear Level 10 to unlock infinite procedural stages (11+)!</p>
+        <div class="level-grid" id="level-grid"></div>
+        <button class="sec-btn" id="btn-close-levels" style="width: 100%;">✖ CLOSE</button>
+      </div>
+    </div>
+
+    <!-- Skins / Customization Modal -->
+    <div class="modal-backdrop hidden" id="skins-modal">
+      <div class="modal-card">
+        <div class="brand-badge">Ragdoll Wardrobe</div>
+        <h2 class="game-title" style="font-size: 24px;">EQUIP RAGDOLL SKIN</h2>
+        <p style="font-size: 12px; color: #fbbf24; font-weight: 700;">Total Stars Available: <span id="modal-coins-count">0</span> ⭐</p>
+        <div class="skin-grid" id="skin-grid"></div>
+        <button class="sec-btn" id="btn-close-skins" style="width: 100%;">✖ CLOSE</button>
+      </div>
+    </div>
+
+    <!-- Offline / Matter.js Fallback Guard Modal -->
+    <div class="modal-backdrop hidden" id="error-modal">
+      <div class="modal-card">
+        <div class="brand-badge" style="background: #ef4444;">Physics Engine Notice</div>
+        <h2 class="game-title" style="font-size: 22px;">Matter.js CDN Unavailable</h2>
+        <p style="font-size: 14px; color: #cbd5e1; margin: 12px 0;">
+          The external Matter.js physics script could not be loaded (check internet connection or reload the page).
+        </p>
+        <button class="primary-btn" onclick="location.reload()">🔄 RELOAD GAME</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * WOBBLE STRIKE: JOINED RAGDOLL – GamerKie Edition
+     * Complete Self-Contained 2D Ragdoll Physics Action Platformer
+     * =========================================================================
+     */
+
+    (function () {
+      'use strict';
+
+      // 1. VERIFY MATTER.JS LOADED CLEANLY
+      if (typeof window.Matter === 'undefined') {
+        document.getElementById('error-modal').classList.remove('hidden');
+        return;
+      }
+
+      const {
+        Engine, World, Bodies, Body, Composite, Composites,
+        Constraint, Events, Vector, Query
+      } = Matter;
+
+      // =========================================================================
+      // 2. PROCEDURAL WEB AUDIO SYNTHESIZER (ZERO EXTERNAL AUDIO FILES)
+      // =========================================================================
+      class SoundFX {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+
+        playTone(freq, endFreq, duration, type = 'sine', vol = 0.15, delay = 0) {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq !== freq) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+          }
+
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        }
+
+        jump() {
+          this.playTone(190, 460, 0.18, 'triangle', 0.16);
+        }
+
+        bounce() {
+          this.playTone(160, 680, 0.28, 'sine', 0.22);
+          this.playTone(320, 820, 0.22, 'triangle', 0.12, 0.04);
+        }
+
+        step() {
+          this.playTone(95, 55, 0.06, 'sine', 0.05);
+        }
+
+        switchClick(on) {
+          if (on) {
+            this.playTone(420, 640, 0.1, 'square', 0.1);
+          } else {
+            this.playTone(440, 260, 0.1, 'square', 0.08);
+          }
+        }
+
+        coin() {
+          this.playTone(780, 1040, 0.09, 'sine', 0.14);
+          this.playTone(1040, 1480, 0.14, 'sine', 0.14, 0.07);
+        }
+
+        checkpoint() {
+          this.playTone(523.25, 523.25, 0.12, 'triangle', 0.15, 0);
+          this.playTone(659.25, 659.25, 0.12, 'triangle', 0.15, 0.09);
+          this.playTone(783.99, 1046.5, 0.25, 'triangle', 0.18, 0.18);
+        }
+
+        hurt() {
+          this.playTone(180, 55, 0.26, 'sawtooth', 0.2);
+          this.playTone(120, 42, 0.3, 'square', 0.15, 0.04);
+        }
+
+        levelClear() {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((n, idx) => {
+            this.playTone(n, n * 1.02, 0.22, 'triangle', 0.18, idx * 0.1);
+          });
+        }
+      }
+
+      const sfx = new SoundFX();
+
+      // =========================================================================
+      // 3. PERSISTENT SAVE DATA & SKINS CATALOG
+      // =========================================================================
+      const STORAGE_KEY = 'gamerkie_wobble_strike_v1';
+
+      const SKINS = [
+        {
+          id: 'classic',
+          name: 'Classic Binko',
+          cost: 0,
+          head: '#fde047',
+          torso: '#38bdf8',
+          upperLimb: '#0284c7',
+          lowerLimb: '#f8fafc',
+          joint: '#f97316',
+          visor: '#0f172a'
+        },
+        {
+          id: 'cyber',
+          name: 'Cyber Neon',
+          cost: 5,
+          head: '#22d3ee',
+          torso: '#a855f7',
+          upperLimb: '#7e22ce',
+          lowerLimb: '#e879f9',
+          joint: '#4ade80',
+          visor: '#fef08a'
+        },
+        {
+          id: 'ninja',
+          name: 'Ninja Shadow',
+          cost: 12,
+          head: '#1e293b',
+          torso: '#0f172a',
+          upperLimb: '#334155',
+          lowerLimb: '#475569',
+          joint: '#ef4444',
+          visor: '#ef4444'
+        },
+        {
+          id: 'golden',
+          name: 'Golden Champ',
+          cost: 22,
+          head: '#fef08a',
+          torso: '#eab308',
+          upperLimb: '#ca8a04',
+          lowerLimb: '#fde047',
+          joint: '#ffffff',
+          visor: '#713f12'
+        },
+        {
+          id: 'lava',
+          name: 'Lava Core',
+          cost: 35,
+          head: '#fb923c',
+          torso: '#dc2626',
+          upperLimb: '#991b1b',
+          lowerLimb: '#f97316',
+          joint: '#fef08a',
+          visor: '#fef9c3'
+        }
+      ];
+
+      const defaultSave = {
+        currentLevel: 1,
+        highestUnlocked: 1,
+        totalCoins: 0,
+        bestTimes: {},
+        equippedSkin: 'classic',
+        unlockedSkins: ['classic'],
+        muted: false
+      };
+
+      let saveData = loadSave();
+
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { ...defaultSave };
+          const parsed = JSON.parse(raw);
+          return {
+            ...defaultSave,
+            ...parsed,
+            bestTimes: parsed.bestTimes || {},
+            unlockedSkins: Array.isArray(parsed.unlockedSkins) ? parsed.unlockedSkins : ['classic']
+          };
+        } catch (e) {
+          return { ...defaultSave };
+        }
+      }
+
+      function persistSave() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+        } catch (e) {
+          // Ignore storage quota issues in strict iframe sandboxes
+        }
+      }
+
+      sfx.muted = !!saveData.muted;
+
+      // =========================================================================
+      // 4. HANDCRAFTED CAMPAIGN LEVELS (1-10) + PROCEDURAL GENERATOR (11+)
+      // =========================================================================
+      const HANDCRAFTED_LEVELS = [
+        // LEVEL 1: First Steps & Wobble
+        {
+          name: 'First Steps & Wobble',
+          bounds: { width: 2200, height: 1100 },
+          spawn: { x: 180, y: 620 },
+          goal: { x: 1960, y: 580 },
+          platforms: [
+            { x: 400, y: 760, w: 720, h: 60 },
+            { x: 1050, y: 720, w: 360, h: 60 },
+            { x: 1680, y: 680, w: 740, h: 60 }
+          ],
+          coins: [
+            { x: 520, y: 670 }, { x: 840, y: 620 },
+            { x: 1050, y: 630 }, { x: 1450, y: 600 }, { x: 1750, y: 590 }
+          ],
+          checkpoints: [{ x: 1120, y: 690 }],
+          crates: [],
+          switches: [],
+          gates: [],
+          movingPlatforms: [],
+          bouncePads: [],
+          hazards: [],
+          seesaws: []
+        },
+
+        // LEVEL 2: Crate & Switch Gate
+        {
+          name: 'Crate & Switch Gate',
+          bounds: { width: 2400, height: 1100 },
+          spawn: { x: 180, y: 620 },
+          goal: { x: 2150, y: 620 },
+          platforms: [
+            { x: 1200, y: 760, w: 2300, h: 60 },
+            { x: 1520, y: 450, w: 120, h: 260 } // Upper wall above gate
+          ],
+          crates: [
+            { x: 760, y: 660, size: 68 }
+          ],
+          switches: [
+            { id: 'sw_lvl2_a', x: 1160, y: 722, targetId: 'gate_lvl2_a', color: '#38bdf8' }
+          ],
+          gates: [
+            { id: 'gate_lvl2_a', x: 1520, y: 655, w: 38, h: 150, openOffsetY: -155, color: '#38bdf8' }
+          ],
+          coins: [
+            { x: 600, y: 670 }, { x: 980, y: 670 }, { x: 1350, y: 670 }, { x: 1850, y: 670 }
+          ],
+          checkpoints: [{ x: 1660, y: 730 }],
+          movingPlatforms: [],
+          bouncePads: [],
+          hazards: [],
+          seesaws: []
+        },
+
+        // LEVEL 3: Pendulum & Moving Lifts
+        {
+          name: 'Pendulum & Moving Lifts',
+          bounds: { width: 2650, height: 1150 },
+          spawn: { x: 180, y: 620 },
+          goal: { x: 2420, y: 500 },
+          platforms: [
+            { x: 320, y: 760, w: 540, h: 60 },
+            { x: 1320, y: 720, w: 340, h: 60 },
+            { x: 2260, y: 600, w: 540, h: 60 }
+          ],
+          movingPlatforms: [
+            { x: 860, y: 740, w: 180, h: 28, dx: 180, dy: 0, speed: 0.025 },
+            { x: 1760, y: 660, w: 180, h: 28, dx: 0, dy: -110, speed: 0.03 }
+          ],
+          hazards: [
+            { type: 'pendulum', x: 1320, y: 340, length: 240, radius: 28, speed: 0.032, angleAmp: 0.75 }
+          ],
+          coins: [
+            { x: 860, y: 640 }, { x: 1320, y: 630 }, { x: 1760, y: 500 }, { x: 2120, y: 510 }
+          ],
+          checkpoints: [{ x: 1320, y: 690 }],
+          crates: [],
+          switches: [],
+          gates: [],
+          bouncePads: [],
+          seesaws: []
+        },
+
+        // LEVEL 4: Spring Bounce Alley
+        {
+          name: 'Spring Bounce Alley',
+          bounds: { width: 2600, height: 1200 },
+          spawn: { x: 180, y: 760 },
+          goal: { x: 2380, y: 380 },
+          platforms: [
+            { x: 380, y: 880, w: 660, h: 60 },
+            { x: 1080, y: 640, w: 420, h: 50 },
+            { x: 1620, y: 820, w: 380, h: 60 },
+            { x: 2240, y: 480, w: 520, h: 60 }
+          ],
+          bouncePads: [
+            { x: 620, y: 838, w: 90, h: 24, power: 19.5 },
+            { x: 1720, y: 778, w: 95, h: 24, power: 22.5 }
+          ],
+          hazards: [
+            { type: 'spikes', x: 1080, y: 605, w: 110 }
+          ],
+          coins: [
+            { x: 640, y: 620 }, { x: 940, y: 550 }, { x: 1230, y: 550 },
+            { x: 1740, y: 520 }, { x: 2050, y: 390 }
+          ],
+          checkpoints: [{ x: 1240, y: 615 }],
+          crates: [],
+          switches: [],
+          gates: [],
+          movingPlatforms: [],
+          seesaws: []
+        },
+
+        // LEVEL 5: Twin Switches
+        {
+          name: 'Twin Switches',
+          bounds: { width: 2950, height: 1150 },
+          spawn: { x: 170, y: 640 },
+          goal: { x: 2740, y: 640 },
+          platforms: [
+            { x: 1475, y: 780, w: 2850, h: 60 },
+            { x: 1220, y: 460, w: 60, h: 280 },
+            { x: 2250, y: 460, w: 60, h: 280 }
+          ],
+          crates: [
+            { x: 560, y: 680, size: 66 },
+            { x: 1620, y: 680, size: 66 }
+          ],
+          switches: [
+            { id: 'sw5_1', x: 920, y: 742, targetId: 'gate5_1', color: '#38bdf8' },
+            { id: 'sw5_2', x: 1960, y: 742, targetId: 'gate5_2', color: '#f43f5e' }
+          ],
+          gates: [
+            { id: 'gate5_1', x: 1220, y: 675, w: 38, h: 150, openOffsetY: -155, color: '#38bdf8' },
+            { id: 'gate5_2', x: 2250, y: 675, w: 38, h: 150, openOffsetY: -155, color: '#f43f5e' }
+          ],
+          coins: [
+            { x: 750, y: 680 }, { x: 1380, y: 680 }, { x: 1800, y: 680 }, { x: 2480, y: 680 }
+          ],
+          checkpoints: [{ x: 1400, y: 750 }],
+          movingPlatforms: [],
+          bouncePads: [],
+          hazards: [],
+          seesaws: []
+        },
+
+        // LEVEL 6: Rolling Hazard Gauntlet
+        {
+          name: 'Rolling Hazard Gauntlet',
+          bounds: { width: 3000, height: 1150 },
+          spawn: { x: 180, y: 620 },
+          goal: { x: 2780, y: 620 },
+          platforms: [
+            { x: 520, y: 760, w: 940, h: 60 },
+            { x: 1520, y: 760, w: 860, h: 60 },
+            { x: 2480, y: 760, w: 920, h: 60 }
+          ],
+          hazards: [
+            { type: 'saw', x: 640, y: 715, radius: 32, dx: 180, dy: 0, speed: 0.035 },
+            { type: 'spikes', x: 1360, y: 720, w: 120 },
+            { type: 'saw', x: 1720, y: 715, radius: 34, dx: 150, dy: 0, speed: 0.04 },
+            { type: 'spikes', x: 2320, y: 720, w: 130 }
+          ],
+          coins: [
+            { x: 640, y: 620 }, { x: 1020, y: 650 }, { x: 1520, y: 650 },
+            { x: 1980, y: 650 }, { x: 2540, y: 650 }
+          ],
+          checkpoints: [{ x: 1160, y: 730 }, { x: 2060, y: 730 }],
+          crates: [],
+          switches: [],
+          gates: [],
+          movingPlatforms: [],
+          bouncePads: [],
+          seesaws: []
+        },
+
+        // LEVEL 7: Seesaw & Bridge Builder
+        {
+          name: 'Seesaw & Bridge Builder',
+          bounds: { width: 3050, height: 1180 },
+          spawn: { x: 170, y: 620 },
+          goal: { x: 2840, y: 580 },
+          platforms: [
+            { x: 340, y: 760, w: 560, h: 60 },
+            { x: 1420, y: 760, w: 720, h: 60 },
+            { x: 2640, y: 680, w: 680, h: 60 }
+          ],
+          seesaws: [
+            { x: 860, y: 730, w: 360, h: 24 }
+          ],
+          crates: [
+            { x: 1260, y: 660, size: 66 }
+          ],
+          switches: [
+            { id: 'sw7_bridge', x: 1620, y: 722, targetId: 'bridge7_1', color: '#10b981' }
+          ],
+          gates: [
+            // Horizontal retractable bridge
+            { id: 'bridge7_1', x: 2040, y: 1020, w: 360, h: 32, openOffsetY: -310, color: '#10b981' }
+          ],
+          coins: [
+            { x: 860, y: 630 }, { x: 1450, y: 660 }, { x: 2040, y: 620 }, { x: 2520, y: 590 }
+          ],
+          checkpoints: [{ x: 1180, y: 730 }],
+          movingPlatforms: [],
+          bouncePads: [],
+          hazards: []
+        },
+
+        // LEVEL 8: Precision Hop & Dash
+        {
+          name: 'Precision Hop & Dash',
+          bounds: { width: 3100, height: 1200 },
+          spawn: { x: 170, y: 660 },
+          goal: { x: 2900, y: 520 },
+          platforms: [
+            { x: 280, y: 780, w: 420, h: 60 },
+            { x: 740, y: 730, w: 220, h: 45 },
+            { x: 1140, y: 670, w: 220, h: 45 },
+            { x: 1580, y: 670, w: 340, h: 55 },
+            { x: 2060, y: 610, w: 210, h: 45 },
+            { x: 2440, y: 560, w: 210, h: 45 },
+            { x: 2820, y: 620, w: 360, h: 60 }
+          ],
+          hazards: [
+            { type: 'pendulum', x: 1580, y: 310, length: 230, radius: 26, speed: 0.038, angleAmp: 0.8 },
+            { type: 'saw', x: 2250, y: 520, radius: 28, dx: 0, dy: 90, speed: 0.045 }
+          ],
+          coins: [
+            { x: 740, y: 640 }, { x: 1140, y: 580 }, { x: 1580, y: 580 },
+            { x: 2060, y: 520 }, { x: 2440, y: 470 }
+          ],
+          checkpoints: [{ x: 1580, y: 642 }],
+          crates: [],
+          switches: [],
+          gates: [],
+          movingPlatforms: [],
+          bouncePads: [],
+          seesaws: []
+        },
+
+        // LEVEL 9: Double Checkpoint Run
+        {
+          name: 'Double Checkpoint Run',
+          bounds: { width: 3500, height: 1200 },
+          spawn: { x: 170, y: 660 },
+          goal: { x: 3280, y: 560 },
+          platforms: [
+            { x: 450, y: 800, w: 780, h: 60 },
+            { x: 1420, y: 740, w: 680, h: 60 },
+            { x: 2350, y: 740, w: 640, h: 60 },
+            { x: 3120, y: 660, w: 580, h: 60 }
+          ],
+          bouncePads: [
+            { x: 740, y: 758, w: 85, h: 24, power: 19 },
+            { x: 2560, y: 698, w: 85, h: 24, power: 20 }
+          ],
+          movingPlatforms: [
+            { x: 1920, y: 740, w: 160, h: 26, dx: 110, dy: 0, speed: 0.03 }
+          ],
+          hazards: [
+            { type: 'spikes', x: 1320, y: 700, w: 110 },
+            { type: 'saw', x: 2300, y: 695, radius: 30, dx: 140, dy: 0, speed: 0.038 }
+          ],
+          coins: [
+            { x: 740, y: 580 }, { x: 1180, y: 640 }, { x: 1620, y: 640 },
+            { x: 2150, y: 640 }, { x: 2750, y: 520 }
+          ],
+          checkpoints: [
+            { x: 1160, y: 710 },
+            { x: 2140, y: 710 }
+          ],
+          crates: [],
+          switches: [],
+          gates: [],
+          seesaws: []
+        },
+
+        // LEVEL 10: Grand Ragdoll Finale
+        {
+          name: 'Grand Ragdoll Finale',
+          bounds: { width: 3900, height: 1250 },
+          spawn: { x: 170, y: 680 },
+          goal: { x: 3680, y: 520 },
+          platforms: [
+            { x: 460, y: 820, w: 800, h: 60 },
+            { x: 1480, y: 820, w: 880, h: 60 },
+            { x: 1680, y: 500, w: 60, h: 280 },
+            { x: 2540, y: 760, w: 640, h: 60 },
+            { x: 3480, y: 620, w: 640, h: 60 }
+          ],
+          crates: [
+            { x: 1180, y: 720, size: 66 }
+          ],
+          switches: [
+            { id: 'sw10_finale', x: 1450, y: 782, targetId: 'gate10_finale', color: '#f59e0b' }
+          ],
+          gates: [
+            { id: 'gate10_finale', x: 1680, y: 715, w: 38, h: 150, openOffsetY: -155, color: '#f59e0b' }
+          ],
+          bouncePads: [
+            { x: 740, y: 778, w: 85, h: 24, power: 19 },
+            { x: 2740, y: 718, w: 90, h: 24, power: 21.5 }
+          ],
+          movingPlatforms: [
+            { x: 2080, y: 790, w: 170, h: 26, dx: 120, dy: 0, speed: 0.032 }
+          ],
+          hazards: [
+            { type: 'saw', x: 560, y: 775, radius: 30, dx: 130, dy: 0, speed: 0.036 },
+            { type: 'pendulum', x: 2500, y: 380, length: 240, radius: 28, speed: 0.036, angleAmp: 0.78 },
+            { type: 'spikes', x: 3340, y: 580, w: 120 }
+          ],
+          coins: [
+            { x: 740, y: 580 }, { x: 1320, y: 720 }, { x: 1840, y: 720 },
+            { x: 2500, y: 660 }, { x: 3050, y: 480 }, { x: 3480, y: 530 }
+          ],
+          checkpoints: [
+            { x: 1840, y: 790 },
+            { x: 2880, y: 730 }
+          ],
+          seesaws: []
+        }
+      ];
+
+      /**
+       * Deterministic Seeded Generator for Endless Levels (11+)
+       */
+      function generateProceduralLevel(levelNum) {
+        let seed = levelNum * 9301 + 49297;
+        const rand = () => {
+          seed = (seed * 16807) % 2147483647;
+          return (seed - 1) / 2147483646;
+        };
+
+        const themes = [
+          'Skyline Gauntlet', 'Neon Foundry', 'Wobble Citadel',
+          'Gravity Sector', 'Gearwork Valley', 'Turbo Overdrive'
+        ];
+        const themeName = themes[(levelNum - 11) % themes.length];
+
+        const sections = Math.min(7, 4 + Math.floor((levelNum - 10) / 3));
+        const platforms = [];
+        const coins = [];
+        const checkpoints = [];
+        const crates = [];
+        const switches = [];
+        const gates = [];
+        const movingPlatforms = [];
+        const bouncePads = [];
+        const hazards = [];
+        const seesaws = [];
+
+        let curX = 360;
+        let curY = 780;
+
+        // Starting platform
+        platforms.push({ x: curX, y: curY, w: 620, h: 60 });
+        const spawn = { x: 180, y: curY - 140 };
+
+        for (let i = 0; i < sections; i++) {
+          const moduleType = Math.floor(rand() * 4);
+          const gap = 160 + Math.floor(rand() * 90);
+          curX += 310 + gap;
+
+          if (moduleType === 0) {
+            // Standard platform with hazard + bounce or coins
+            const platW = 620 + Math.floor(rand() * 220);
+            curY = Math.max(520, Math.min(840, curY + (rand() > 0.5 ? -50 : 40)));
+            platforms.push({ x: curX + platW / 2, y: curY, w: platW, h: 60 });
+
+            if (rand() > 0.35) {
+              hazards.push({
+                type: rand() > 0.5 ? 'saw' : 'spikes',
+                x: curX + platW * 0.52,
+                y: curY - 40,
+                w: 110,
+                radius: 30,
+                dx: 110,
+                dy: 0,
+                speed: 0.032 + rand() * 0.015
+              });
+            }
+            coins.push({ x: curX + platW * 0.5, y: curY - 110 });
+            curX += platW;
+          } else if (moduleType === 1) {
+            // Crate + Switch + Gate module
+            const platW = 920;
+            platforms.push({ x: curX + platW / 2, y: curY, w: platW, h: 60 });
+            platforms.push({ x: curX + 740, y: curY - 300, w: 60, h: 280 });
+
+            const swId = `proc_sw_${levelNum}_${i}`;
+            const gtId = `proc_gt_${levelNum}_${i}`;
+            crates.push({ x: curX + 200, y: curY - 95, size: 66 });
+            switches.push({ id: swId, x: curX + 480, y: curY - 38, targetId: gtId, color: '#38bdf8' });
+            gates.push({ id: gtId, x: curX + 740, y: curY - 105, w: 38, h: 150, openOffsetY: -155, color: '#38bdf8' });
+            coins.push({ x: curX + 350, y: curY - 90 }, { x: curX + 830, y: curY - 90 });
+            curX += platW;
+          } else if (moduleType === 2) {
+            // Moving platform bridge
+            movingPlatforms.push({
+              x: curX + 90,
+              y: curY,
+              w: 180,
+              h: 28,
+              dx: 130,
+              dy: 0,
+              speed: 0.028 + rand() * 0.01
+            });
+            coins.push({ x: curX + 140, y: curY - 95 });
+            curX += 340;
+            const landW = 480;
+            platforms.push({ x: curX + landW / 2, y: curY, w: landW, h: 60 });
+            curX += landW;
+          } else {
+            // Bounce pad elevation jump
+            const lowW = 440;
+            platforms.push({ x: curX + lowW / 2, y: curY, w: lowW, h: 60 });
+            bouncePads.push({ x: curX + lowW - 110, y: curY - 42, w: 88, h: 24, power: 20.5 });
+            coins.push({ x: curX + lowW + 40, y: curY - 210 });
+            curX += lowW + 170;
+            curY = Math.max(460, curY - 150);
+            const highW = 540;
+            platforms.push({ x: curX + highW / 2, y: curY, w: highW, h: 60 });
+            curX += highW;
+          }
+
+          if (i === Math.floor(sections / 2)) {
+            checkpoints.push({ x: curX - 140, y: curY - 30 });
+          }
+        }
+
+        // Goal platform
+        curX += 160;
+        const goalPlatW = 520;
+        platforms.push({ x: curX + goalPlatW / 2, y: curY, w: goalPlatW, h: 60 });
+        const goal = { x: curX + goalPlatW - 130, y: curY - 100 };
+
+        return {
+          name: `${themeName} #${levelNum - 10}`,
+          bounds: { width: curX + goalPlatW + 250, height: 1250 },
+          spawn,
+          goal,
+          platforms,
+          coins,
+          checkpoints,
+          crates,
+          switches,
+          gates,
+          movingPlatforms,
+          bouncePads,
+          hazards,
+          seesaws
+        };
+      }
+
+      function getLevelConfig(levelNum) {
+        if (levelNum <= HANDCRAFTED_LEVELS.length) {
+          return JSON.parse(JSON.stringify(HANDCRAFTED_LEVELS[levelNum - 1]));
+        }
+        return generateProceduralLevel(levelNum);
+      }
+
+      // =========================================================================
+      // 5. GAME STATE & INPUT MANAGEMENT
+      // =========================================================================
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+
+      const state = {
+        playing: false,
+        levelNum: saveData.currentLevel || 1,
+        levelConfig: null,
+        levelTime: 0,
+        levelCoins: 0,
+        integrity: 100,
+        activeCheckpoint: null,
+        levelCleared: false,
+        clearTimer: 0,
+        hurtTimer: 0,
+        ragdollStunTimer: 0,
+        camera: { x: 0, y: 0, shake: 0 },
+        particles: [],
+        walkPhase: 0,
+        stepSoundCooldown: 0,
+        grabConstraint: null,
+        grabbedBody: null
+      };
+
+      const input = {
+        left: false,
+        right: false,
+        jump: false,
+        jumpPressed: false,
+        grab: false
+      };
+
+      // Keyboard Listeners
+      window.addEventListener('keydown', (e) => {
+        const code = e.code;
+        if (code === 'ArrowLeft' || code === 'KeyA') input.left = true;
+        if (code === 'ArrowRight' || code === 'KeyD') input.right = true;
+        if (code === 'ArrowUp' || code === 'KeyW' || code === 'Space') {
+          if (!input.jump) input.jumpPressed = true;
+          input.jump = true;
+        }
+        if (code === 'KeyE' || code === 'KeyF' || code === 'ShiftLeft') {
+          input.grab = true;
+        }
+        if (code === 'KeyR' && state.playing) {
+          restartLevel(false);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        const code = e.code;
+        if (code === 'ArrowLeft' || code === 'KeyA') input.left = false;
+        if (code === 'ArrowRight' || code === 'KeyD') input.right = false;
+        if (code === 'ArrowUp' || code === 'KeyW' || code === 'Space') input.jump = false;
+        if (code === 'KeyE' || code === 'KeyF' || code === 'ShiftLeft') {
+          input.grab = false;
+          releaseGrab();
+        }
+      });
+
+      // Touch Button Binding Helper
+      function bindTouchButton(elemId, keyName, onPressExtra = null, onReleaseExtra = null) {
+        const el = document.getElementById(elemId);
+        if (!el) return;
+
+        const press = (e) => {
+          e.preventDefault();
+          sfx.init();
+          if (keyName === 'jump' && !input.jump) input.jumpPressed = true;
+          input[keyName] = true;
+          el.classList.add('active');
+          if (onPressExtra) onPressExtra();
+        };
+
+        const release = (e) => {
+          e.preventDefault();
+          input[keyName] = false;
+          el.classList.remove('active');
+          if (onReleaseExtra) onReleaseExtra();
+        };
+
+        el.addEventListener('touchstart', press, { passive: false });
+        el.addEventListener('touchend', release, { passive: false });
+        el.addEventListener('touchcancel', release, { passive: false });
+        el.addEventListener('mousedown', press);
+        el.addEventListener('mouseup', release);
+        el.addEventListener('mouseleave', release);
+      }
+
+      bindTouchButton('touch-left', 'left');
+      bindTouchButton('touch-right', 'right');
+      bindTouchButton('touch-jump', 'jump');
+      bindTouchButton('touch-grab', 'grab', null, () => releaseGrab());
+
+      // =========================================================================
+      // 6. MATTER.JS PHYSICS WORLD & JOINED RAGDOLL BUILDER
+      // =========================================================================
+      let engine = Engine.create({
+        positionIterations: 10,
+        velocityIterations: 8,
+        constraintIterations: 4
+      });
+      engine.world.gravity.y = 1.15;
+
+      let worldEntities = {
+        ragdoll: null,
+        platforms: [],
+        crates: [],
+        switches: [],
+        gates: [],
+        movingPlatforms: [],
+        bouncePads: [],
+        hazards: [],
+        seesaws: [],
+        coins: [],
+        checkpoints: [],
+        goal: null
+      };
+
+      const COLLISION_CAT = {
+        WORLD: 0x0001,
+        RAGDOLL: 0x0002,
+        CRATE: 0x0004,
+        SENSOR: 0x0008
+      };
+
+      /**
+       * Builds Binko: A true multi-body jointed ragdoll with tuned constraints
+       * that never detaches into orphan pieces.
+       */
+      function createJoinedRagdoll(x, y) {
+        const group = Body.nextGroup(true); // Prevent ragdoll limbs from colliding with each other
+
+        const commonOpts = {
+          collisionFilter: {
+            group,
+            category: COLLISION_CAT.RAGDOLL,
+            mask: COLLISION_CAT.WORLD | COLLISION_CAT.CRATE
+          },
+          friction: 0.65,
+          restitution: 0.08
+        };
+
+        // 1. Head
+        const head = Bodies.circle(x, y - 48, 17, {
+          ...commonOpts,
+          density: 0.0012,
+          label: 'ragdoll_head'
+        });
+
+        // 2. Torso
+        const torso = Bodies.rectangle(x, y - 10, 26, 46, {
+          ...commonOpts,
+          chamfer: { radius: 9 },
+          density: 0.0024,
+          label: 'ragdoll_torso'
+        });
+
+        // 3. Left & Right Upper/Lower Arms
+        const upperArmL = Bodies.rectangle(x - 16, y - 18, 11, 24, {
+          ...commonOpts,
+          chamfer: { radius: 5 },
+          density: 0.0009,
+          label: 'ragdoll_limb'
+        });
+        const lowerArmL = Bodies.rectangle(x - 16, y + 4, 10, 22, {
+          ...commonOpts,
+          chamfer: { radius: 5 },
+          density: 0.0008,
+          label: 'ragdoll_hand'
+        });
+
+        const upperArmR = Bodies.rectangle(x + 16, y - 18, 11, 24, {
+          ...commonOpts,
+          chamfer: { radius: 5 },
+          density: 0.0009,
+          label: 'ragdoll_limb'
+        });
+        const lowerArmR = Bodies.rectangle(x + 16, y + 4, 10, 22, {
+          ...commonOpts,
+          chamfer: { radius: 5 },
+          density: 0.0008,
+          label: 'ragdoll_hand'
+        });
+
+        // 4. Left & Right Upper/Lower Legs
+        const upperLegL = Bodies.rectangle(x - 8, y + 26, 12, 26, {
+          ...commonOpts,
+          chamfer: { radius: 5 },
+          density: 0.0014,
+          label: 'ragdoll_limb'
+        });
+        const lowerLegL = Bodies.rectangle(x - 8, y + 50, 11, 26, {
+          ...commonOpts,
+          chamfer: { radius: 5 },
+          density: 0.0016,
+          friction: 0.9,
+          label: 'ragdoll_foot'
+        });
+
+        const upperLegR = Bodies.rectangle(x + 8, y + 26, 12, 26, {
+          ...commonOpts,
+          chamfer: { radius: 5 },
+          density: 0.0014,
+          label: 'ragdoll_limb'
+        });
+        const lowerLegR = Bodies.rectangle(x + 8, y + 50, 11, 26, {
+          ...commonOpts,
+          chamfer: { radius: 5 },
+          density: 0.0016,
+          friction: 0.9,
+          label: 'ragdoll_foot'
+        });
+
+        // High-stiffness zero-length hinge joints + angular stabilizer springs
+        const makeJoint = (bodyA, pointA, bodyB, pointB, stiffness = 0.85, damping = 0.15) =>
+          Constraint.create({
+            bodyA,
+            pointA,
+            bodyB,
+            pointB,
+            length: 0,
+            stiffness,
+            damping,
+            render: { visible: false }
+          });
+
+        const makeSpring = (bodyA, pointA, bodyB, pointB, stiffness = 0.08, damping = 0.1) =>
+          Constraint.create({
+            bodyA,
+            pointA,
+            bodyB,
+            pointB,
+            stiffness,
+            damping,
+            render: { visible: false }
+          });
+
+        const joints = [
+          // Neck hinge + head upright spring
+          makeJoint(torso, { x: 0, y: -22 }, head, { x: 0, y: 15 }, 0.9, 0.2),
+          makeSpring(torso, { x: 0, y: -38 }, head, { x: 0, y: 0 }, 0.14, 0.15),
+
+          // Left Arm (Shoulder + Elbow)
+          makeJoint(torso, { x: -12, y: -18 }, upperArmL, { x: 0, y: -10 }, 0.85, 0.15),
+          makeJoint(upperArmL, { x: 0, y: 10 }, lowerArmL, { x: 0, y: -9 }, 0.85, 0.15),
+
+          // Right Arm (Shoulder + Elbow)
+          makeJoint(torso, { x: 12, y: -18 }, upperArmR, { x: 0, y: -10 }, 0.85, 0.15),
+          makeJoint(upperArmR, { x: 0, y: 10 }, lowerArmR, { x: 0, y: -9 }, 0.85, 0.15),
+
+          // Left Leg (Hip + Knee)
+          makeJoint(torso, { x: -7, y: 20 }, upperLegL, { x: 0, y: -11 }, 0.9, 0.18),
+          makeJoint(upperLegL, { x: 0, y: 11 }, lowerLegL, { x: 0, y: -11 }, 0.9, 0.18),
+
+          // Right Leg (Hip + Knee)
+          makeJoint(torso, { x: 7, y: 20 }, upperLegR, { x: 0, y: -11 }, 0.9, 0.18),
+          makeJoint(upperLegR, { x: 0, y: 11 }, lowerLegR, { x: 0, y: -11 }, 0.9, 0.18)
+        ];
+
+        const allParts = [
+          head, torso,
+          upperArmL, lowerArmL,
+          upperArmR, lowerArmR,
+          upperLegL, lowerLegL,
+          upperLegR, lowerLegR
+        ];
+
+        const composite = Composite.create({ label: 'BinkoRagdoll' });
+        Composite.add(composite, [...allParts, ...joints]);
+
+        return {
+          composite,
+          head,
+          torso,
+          upperArmL,
+          lowerArmL,
+          upperArmR,
+          lowerArmR,
+          upperLegL,
+          lowerLegL,
+          upperLegR,
+          lowerLegR,
+          allParts,
+          joints,
+          facing: 1
+        };
+      }
+
+      // =========================================================================
+      // 7. LEVEL LOADING, RESETTING & RESPAWNING
+      // =========================================================================
+      function releaseGrab() {
+        if (state.grabConstraint) {
+          World.remove(engine.world, state.grabConstraint);
+          state.grabConstraint = null;
+          state.grabbedBody = null;
+        }
+      }
+
+      function loadLevel(levelNum, preserveCheckpoint = false) {
+        releaseGrab();
+        World.clear(engine.world, false);
+        Engine.clear(engine);
+
+        state.levelNum = levelNum;
+        saveData.currentLevel = levelNum;
+        persistSave();
+
+        if (!preserveCheckpoint) {
+          state.levelConfig = getLevelConfig(levelNum);
+          state.levelTime = 0;
+          state.levelCoins = 0;
+          state.activeCheckpoint = { ...state.levelConfig.spawn };
+        }
+
+        state.integrity = 100;
+        state.levelCleared = false;
+        state.clearTimer = 0;
+        state.hurtTimer = 0;
+        state.ragdollStunTimer = 0;
+        state.particles = [];
+
+        const cfg = state.levelConfig;
+        worldEntities = {
+          ragdoll: null,
+          platforms: [],
+          crates: [],
+          switches: [],
+          gates: [],
+          movingPlatforms: [],
+          bouncePads: [],
+          hazards: [],
+          seesaws: [],
+          coins: [],
+          checkpoints: [],
+          goal: { ...cfg.goal, pulse: 0 }
+        };
+
+        // 1. Static Platforms
+        cfg.platforms.forEach((p) => {
+          const body = Bodies.rectangle(p.x, p.y, p.w, p.h, {
+            isStatic: true,
+            friction: 0.85,
+            collisionFilter: { category: COLLISION_CAT.WORLD },
+            label: 'platform'
+          });
+          worldEntities.platforms.push({ body, w: p.w, h: p.h });
+          World.add(engine.world, body);
+        });
+
+        // 2. Pushable Crates
+        cfg.crates.forEach((c) => {
+          const body = Bodies.rectangle(c.x, c.y, c.size, c.size, {
+            density: 0.0045,
+            friction: 0.7,
+            frictionAir: 0.015,
+            restitution: 0.05,
+            chamfer: { radius: 6 },
+            collisionFilter: {
+              category: COLLISION_CAT.CRATE,
+              mask: COLLISION_CAT.WORLD | COLLISION_CAT.RAGDOLL | COLLISION_CAT.CRATE
+            },
+            label: 'crate'
+          });
+          worldEntities.crates.push({ body, size: c.size });
+          World.add(engine.world, body);
+        });
+
+        // 3. Pressure Switches (Paired cleanly by targetId)
+        cfg.switches.forEach((sw) => {
+          worldEntities.switches.push({
+            id: sw.id,
+            x: sw.x,
+            y: sw.y,
+            w: 76,
+            h: 16,
+            targetId: sw.targetId,
+            color: sw.color || '#38bdf8',
+            pressed: false,
+            pressDepth: 0
+          });
+        });
+
+        // 4. Switch-Controlled Gates / Bridges
+        cfg.gates.forEach((g) => {
+          const body = Bodies.rectangle(g.x, g.y, g.w, g.h, {
+            isStatic: true,
+            friction: 0.85,
+            collisionFilter: { category: COLLISION_CAT.WORLD },
+            label: 'gate'
+          });
+          worldEntities.gates.push({
+            id: g.id,
+            body,
+            baseX: g.x,
+            baseY: g.y,
+            curY: g.y,
+            w: g.w,
+            h: g.h,
+            openOffsetY: g.openOffsetY,
+            color: g.color || '#38bdf8',
+            isOpen: false
+          });
+          World.add(engine.world, body);
+        });
+
+        // 5. Moving Platforms
+        cfg.movingPlatforms.forEach((mp, idx) => {
+          const body = Bodies.rectangle(mp.x, mp.y, mp.w, mp.h, {
+            isStatic: true,
+            friction: 0.95,
+            collisionFilter: { category: COLLISION_CAT.WORLD },
+            label: 'moving_platform'
+          });
+          worldEntities.movingPlatforms.push({
+            body,
+            baseX: mp.x,
+            baseY: mp.y,
+            w: mp.w,
+            h: mp.h,
+            dx: mp.dx,
+            dy: mp.dy,
+            speed: mp.speed,
+            phase: idx * 1.1,
+            prevX: mp.x,
+            prevY: mp.y
+          });
+          World.add(engine.world, body);
+        });
+
+        // 6. Spring Bounce Pads
+        cfg.bouncePads.forEach((bp) => {
+          const body = Bodies.rectangle(bp.x, bp.y, bp.w, bp.h, {
+            isStatic: true,
+            restitution: 1.2,
+            collisionFilter: { category: COLLISION_CAT.WORLD },
+            label: 'bounce_pad'
+          });
+          worldEntities.bouncePads.push({
+            body,
+            x: bp.x,
+            y: bp.y,
+            w: bp.w,
+            h: bp.h,
+            power: bp.power || 20,
+            springAnim: 0
+          });
+          World.add(engine.world, body);
+        });
+
+        // 7. Seesaws
+        cfg.seesaws.forEach((ss) => {
+          const plank = Bodies.rectangle(ss.x, ss.y, ss.w, ss.h, {
+            density: 0.003,
+            friction: 0.9,
+            chamfer: { radius: 4 },
+            collisionFilter: { category: COLLISION_CAT.WORLD },
+            label: 'seesaw'
+          });
+          const pivot = Constraint.create({
+            pointA: { x: ss.x, y: ss.y },
+            bodyB: plank,
+            pointB: { x: 0, y: 0 },
+            length: 0,
+            stiffness: 1
+          });
+          worldEntities.seesaws.push({ plank, pivot, x: ss.x, y: ss.y, w: ss.w, h: ss.h });
+          World.add(engine.world, [plank, pivot]);
+        });
+
+        // 8. Hazards (Spikes, Saws, Pendulums)
+        cfg.hazards.forEach((hz, idx) => {
+          if (hz.type === 'spikes') {
+            const body = Bodies.rectangle(hz.x, hz.y, hz.w, 22, {
+              isStatic: true,
+              isSensor: true,
+              label: 'hazard'
+            });
+            worldEntities.hazards.push({ type: 'spikes', body, x: hz.x, y: hz.y, w: hz.w });
+            World.add(engine.world, body);
+          } else if (hz.type === 'saw') {
+            const body = Bodies.circle(hz.x, hz.y, hz.radius, {
+              isStatic: true,
+              isSensor: true,
+              label: 'hazard'
+            });
+            worldEntities.hazards.push({
+              type: 'saw',
+              body,
+              baseX: hz.x,
+              baseY: hz.y,
+              radius: hz.radius,
+              dx: hz.dx || 0,
+              dy: hz.dy || 0,
+              speed: hz.speed || 0.03,
+              phase: idx * 0.8,
+              rot: 0
+            });
+            World.add(engine.world, body);
+          } else if (hz.type === 'pendulum') {
+            const bob = Bodies.circle(hz.x, hz.y + hz.length, hz.radius, {
+              isStatic: true,
+              isSensor: true,
+              label: 'hazard'
+            });
+            worldEntities.hazards.push({
+              type: 'pendulum',
+              body: bob,
+              anchorX: hz.x,
+              anchorY: hz.y,
+              length: hz.length,
+              radius: hz.radius,
+              speed: hz.speed || 0.032,
+              angleAmp: hz.angleAmp || 0.75,
+              phase: idx * 1.2
+            });
+            World.add(engine.world, bob);
+          }
+        });
+
+        // 9. Collectible Stars/Coins
+        cfg.coins.forEach((c) => {
+          worldEntities.coins.push({
+            x: c.x,
+            y: c.y,
+            collected: false,
+            bob: Math.random() * Math.PI * 2
+          });
+        });
+
+        // 10. Checkpoints
+        cfg.checkpoints.forEach((cp) => {
+          const isReached =
+            state.activeCheckpoint &&
+            Math.hypot(state.activeCheckpoint.x - cp.x, state.activeCheckpoint.y - (cp.y - 40)) < 35;
+          worldEntities.checkpoints.push({
+            x: cp.x,
+            y: cp.y,
+            activated: isReached
+          });
+        });
+
+        // 11. Spawn Joined Ragdoll Hero at Active Checkpoint or Spawn
+        const spawnPos = state.activeCheckpoint || cfg.spawn;
+        worldEntities.ragdoll = createJoinedRagdoll(spawnPos.x, spawnPos.y - 35);
+        World.add(engine.world, worldEntities.ragdoll.composite);
+
+        // Snap camera initially
+        state.camera.x = spawnPos.x - canvas.clientWidth * 0.35;
+        state.camera.y = spawnPos.y - canvas.clientHeight * 0.55;
+
+        updateHUD();
+      }
+
+      function respawnAtCheckpoint() {
+        releaseGrab();
+        if (worldEntities.ragdoll) {
+          World.remove(engine.world, worldEntities.ragdoll.composite);
+        }
+        const spawnPos = state.activeCheckpoint || state.levelConfig.spawn;
+        worldEntities.ragdoll = createJoinedRagdoll(spawnPos.x, spawnPos.y - 38);
+        World.add(engine.world, worldEntities.ragdoll.composite);
+        state.integrity = 100;
+        state.hurtTimer = 0;
+        state.ragdollStunTimer = 0;
+        spawnParticles(spawnPos.x, spawnPos.y - 30, '#38bdf8', 18);
+        updateHUD();
+      }
+
+      function restartLevel(fullReset = false) {
+        sfx.switchClick(true);
+        if (fullReset) {
+          state.activeCheckpoint = null;
+        }
+        loadLevel(state.levelNum, !fullReset && !!state.activeCheckpoint);
+      }
+
+      // =========================================================================
+      // 8. COLLISION EVENTS & INTERACTABLES
+      // =========================================================================
+      Events.on(engine, 'collisionStart', (event) => {
+        if (!state.playing || state.levelCleared) return;
+
+        for (const pair of event.pairs) {
+          const a = pair.bodyA;
+          const b = pair.bodyB;
+
+          const isRagdollA = a.label && a.label.startsWith('ragdoll_');
+          const isRagdollB = b.label && b.label.startsWith('ragdoll_');
+
+          if (!isRagdollA && !isRagdollB) continue;
+
+          const other = isRagdollA ? b : a;
+          const ragPart = isRagdollA ? a : b;
+
+          // Bounce Pad Trigger
+          if (other.label === 'bounce_pad') {
+            const bp = worldEntities.bouncePads.find((p) => p.body === other);
+            if (bp && worldEntities.ragdoll) {
+              bp.springAnim = 1;
+              sfx.bounce();
+              spawnParticles(bp.x, bp.y - 12, '#4ade80', 14);
+              worldEntities.ragdoll.allParts.forEach((part) => {
+                Body.setVelocity(part, {
+                  x: part.velocity.x * 1.1,
+                  y: -bp.power
+                });
+              });
+            }
+          }
+
+          // Hazard Impact Trigger
+          if (other.label === 'hazard' && state.hurtTimer <= 0) {
+            triggerRagdollHurt(other.position);
+          }
+        }
+      });
+
+      function triggerRagdollHurt(hazardPos) {
+        if (state.hurtTimer > 0 || state.levelCleared) return;
+
+        sfx.hurt();
+        state.hurtTimer = 0.75;
+        state.ragdollStunTimer = 0.55;
+        state.integrity = Math.max(0, state.integrity - 50);
+        state.camera.shake = 14;
+
+        const rag = worldEntities.ragdoll;
+        if (rag) {
+          const dirX = rag.torso.position.x >= hazardPos.x ? 1 : -1;
+          rag.allParts.forEach((p) => {
+            Body.setVelocity(p, {
+              x: dirX * 11,
+              y: -10
+            });
+          });
+          spawnParticles(rag.torso.position.x, rag.torso.position.y, '#ef4444', 22);
+        }
+
+        updateHUD();
+
+        if (state.integrity <= 0) {
+          setTimeout(() => {
+            if (state.playing && !state.levelCleared) {
+              respawnAtCheckpoint();
+            }
+          }, 420);
+        }
+      }
+
+      // =========================================================================
+      // 9. ACTIVE RAGDOLL LOCOMOTION, BALANCE & MECHANICS STEP
+      // =========================================================================
+      function isRagdollGrounded() {
+        const rag = worldEntities.ragdoll;
+        if (!rag) return false;
+
+        const checkBodies = [
+          ...worldEntities.platforms.map((p) => p.body),
+          ...worldEntities.crates.map((c) => c.body),
+          ...worldEntities.gates.map((g) => g.body),
+          ...worldEntities.movingPlatforms.map((m) => m.body),
+          ...worldEntities.bouncePads.map((b) => b.body),
+          ...worldEntities.seesaws.map((s) => s.plank)
+        ];
+
+        const feetPositions = [
+          { x: rag.lowerLegL.position.x, y: rag.lowerLegL.position.y + 15 },
+          { x: rag.lowerLegR.position.x, y: rag.lowerLegR.position.y + 15 },
+          { x: rag.torso.position.x, y: rag.torso.position.y + 42 }
+        ];
+
+        for (const pt of feetPositions) {
+          const hits = Query.point(checkBodies, pt);
+          if (hits.length > 0) return true;
+        }
+        return false;
+      }
+
+      function updateRagdollControl(dt) {
+        const rag = worldEntities.ragdoll;
+        if (!rag || state.levelCleared) return;
+
+        if (state.hurtTimer > 0) state.hurtTimer = Math.max(0, state.hurtTimer - dt);
+        if (state.ragdollStunTimer > 0) {
+          state.ragdollStunTimer = Math.max(0, state.ragdollStunTimer - dt);
+          return; // Flail freely while stunned
+        }
+
+        const grounded = isRagdollGrounded();
+        const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+
+        if (moveDir !== 0) {
+          rag.facing = moveDir;
+        }
+
+        // 1. Active Upright Stabilization (Torso & Head)
+        const targetAngle = moveDir * 0.16; // Slight forward lean when sprinting
+        const angleDiff = targetAngle - rag.torso.angle;
+        const uprightTorque = angleDiff * 0.24 - rag.torso.angularVelocity * 0.18;
+        rag.torso.torque += uprightTorque;
+
+        // Keep head upright
+        const headDiff = moveDir * 0.1 - rag.head.angle;
+        rag.head.torque += headDiff * 0.06 - rag.head.angularVelocity * 0.08;
+
+        // Subtle upward buoyancy assist on head so Binko stands tall
+        Body.applyForce(rag.head, rag.head.position, { x: 0, y: -0.0022 });
+
+        // 2. Horizontal Movement & Leg Stride Cycle
+        if (moveDir !== 0) {
+          const maxSpeed = grounded ? 6.8 : 5.4;
+          const accel = grounded ? 0.011 : 0.0065;
+
+          if (Math.abs(rag.torso.velocity.x) < maxSpeed || Math.sign(rag.torso.velocity.x) !== moveDir) {
+            Body.applyForce(rag.torso, rag.torso.position, { x: moveDir * accel, y: 0 });
+          }
+
+          // Animate alternating leg swing torque
+          state.walkPhase += dt * 15;
+          const swing = Math.sin(state.walkPhase) * 0.075;
+          rag.upperLegL.torque += swing;
+          rag.upperLegR.torque -= swing;
+
+          // Arm counter-swing
+          rag.upperArmL.torque -= swing * 0.5;
+          rag.upperArmR.torque += swing * 0.5;
+
+          if (grounded) {
+            state.stepSoundCooldown -= dt;
+            if (state.stepSoundCooldown <= 0) {
+              sfx.step();
+              state.stepSoundCooldown = 0.24;
+            }
+          }
+        } else if (grounded) {
+          // Gentle horizontal damping when idle on ground
+          Body.setVelocity(rag.torso, {
+            x: rag.torso.velocity.x * 0.88,
+            y: rag.torso.velocity.y
+          });
+        }
+
+        // 3. Jump Impulse
+        if (input.jumpPressed) {
+          input.jumpPressed = false;
+          if (grounded) {
+            sfx.jump();
+            spawnParticles(rag.torso.position.x, rag.torso.position.y + 42, '#94a3b8', 8);
+            rag.allParts.forEach((part) => {
+              Body.setVelocity(part, {
+                x: part.velocity.x + moveDir * 1.2,
+                y: -12.4
+              });
+            });
+          }
+        }
+
+        // 4. Grab / Push Crate Action
+        if (input.grab && !state.grabConstraint && worldEntities.crates.length > 0) {
+          const handPos = rag.facing > 0 ? rag.lowerArmR.position : rag.lowerArmL.position;
+          for (const c of worldEntities.crates) {
+            const dist = Vector.magnitude(Vector.sub(c.body.position, handPos));
+            if (dist < c.size * 0.95) {
+              state.grabbedBody = c.body;
+              state.grabConstraint = Constraint.create({
+                bodyA: rag.torso,
+                pointA: { x: rag.facing * 18, y: 0 },
+                bodyB: c.body,
+                pointB: { x: -rag.facing * (c.size * 0.42), y: 0 },
+                stiffness: 0.18,
+                damping: 0.1
+              });
+              World.add(engine.world, state.grabConstraint);
+              sfx.switchClick(true);
+              break;
+            }
+          }
+        } else if (!input.grab && state.grabConstraint) {
+          releaseGrab();
+        }
+      }
+
+      function updateStageMechanisms(dt, elapsed) {
+        const rag = worldEntities.ragdoll;
+        if (!rag) return;
+
+        // 1. Update Moving Platforms & Carry Ragdoll/Crates smoothly
+        worldEntities.movingPlatforms.forEach((mp) => {
+          mp.phase += mp.speed;
+          const nextX = mp.baseX + Math.sin(mp.phase) * mp.dx;
+          const nextY = mp.baseY + Math.sin(mp.phase) * mp.dy;
+          const deltaX = nextX - mp.body.position.x;
+          const deltaY = nextY - mp.body.position.y;
+
+          Body.setPosition(mp.body, { x: nextX, y: nextY });
+
+          // Carry ragdoll if standing on top
+          const onPlat =
+            Math.abs(rag.torso.position.x - nextX) < mp.w * 0.55 &&
+            rag.torso.position.y + 46 >= nextY - mp.h * 0.6 &&
+            rag.torso.position.y + 46 <= nextY + 25;
+
+          if (onPlat) {
+            rag.allParts.forEach((p) => {
+              Body.translate(p, { x: deltaX, y: deltaY });
+            });
+          }
+        });
+
+        // 2. Update Hazards (Saws & Pendulums)
+        worldEntities.hazards.forEach((hz) => {
+          if (hz.type === 'saw') {
+            hz.phase += hz.speed;
+            hz.rot += 0.14;
+            const nx = hz.baseX + Math.sin(hz.phase) * hz.dx;
+            const ny = hz.baseY + Math.sin(hz.phase) * hz.dy;
+            Body.setPosition(hz.body, { x: nx, y: ny });
+          } else if (hz.type === 'pendulum') {
+            hz.phase += hz.speed;
+            const angle = Math.sin(hz.phase) * hz.angleAmp;
+            const bx = hz.anchorX + Math.sin(angle) * hz.length;
+            const by = hz.anchorY + Math.cos(angle) * hz.length;
+            Body.setPosition(hz.body, { x: bx, y: by });
+          }
+        });
+
+        // 3. Update Pressure Switches (Independent Target Mapping)
+        worldEntities.switches.forEach((sw) => {
+          let isPressedNow = false;
+
+          // Check if any crate or ragdoll torso/foot rests on this switch
+          const triggerBodies = [
+            ...worldEntities.crates.map((c) => c.body),
+            rag.torso,
+            rag.lowerLegL,
+            rag.lowerLegR
+          ];
+
+          for (const b of triggerBodies) {
+            const dx = Math.abs(b.position.x - sw.x);
+            const dy = sw.y - b.position.y;
+            if (dx < sw.w * 0.62 && dy > 0 && dy < 58) {
+              isPressedNow = true;
+              break;
+            }
+          }
+
+          if (isPressedNow !== sw.pressed) {
+            sw.pressed = isPressedNow;
+            sfx.switchClick(isPressedNow);
+          }
+
+          sw.pressDepth += ((sw.pressed ? 8 : 0) - sw.pressDepth) * 0.25;
+        });
+
+        // 4. Update Gates / Bridges based ONLY on their paired switch
+        worldEntities.gates.forEach((g) => {
+          const pairedSwitch = worldEntities.switches.find((s) => s.targetId === g.id);
+          g.isOpen = pairedSwitch ? pairedSwitch.pressed : false;
+
+          const targetY = g.isOpen ? g.baseY + g.openOffsetY : g.baseY;
+          g.curY += (targetY - g.curY) * 0.12;
+          Body.setPosition(g.body, { x: g.baseX, y: g.curY });
+        });
+
+        // 5. Bounce Pad Spring Animation Decay
+        worldEntities.bouncePads.forEach((bp) => {
+          if (bp.springAnim > 0) {
+            bp.springAnim = Math.max(0, bp.springAnim - dt * 4);
+          }
+        });
+
+        // 6. Coin / Star Collection
+        worldEntities.coins.forEach((c) => {
+          if (c.collected) return;
+          c.bob += dt * 4;
+          const dist = Vector.magnitude(Vector.sub(rag.torso.position, { x: c.x, y: c.y }));
+          if (dist < 46) {
+            c.collected = true;
+            state.levelCoins += 1;
+            saveData.totalCoins += 1;
+            persistSave();
+            sfx.coin();
+            spawnParticles(c.x, c.y, '#fde047', 12);
+            updateHUD();
+          }
+        });
+
+        // 7. Checkpoints Activation
+        worldEntities.checkpoints.forEach((cp) => {
+          if (cp.activated) return;
+          const dist = Math.hypot(rag.torso.position.x - cp.x, rag.torso.position.y - (cp.y - 35));
+          if (dist < 56) {
+            cp.activated = true;
+            state.activeCheckpoint = { x: cp.x, y: cp.y };
+            state.integrity = 100;
+            sfx.checkpoint();
+            spawnParticles(cp.x, cp.y - 40, '#38bdf8', 20);
+            showBanner('CHECKPOINT REACHED!', 'Respawn point saved');
+            updateHUD();
+          }
+        });
+
+        // 8. Goal Portal Detection
+        if (!state.levelCleared && worldEntities.goal) {
+          worldEntities.goal.pulse += dt * 4;
+          const distGoal = Math.hypot(
+            rag.torso.position.x - worldEntities.goal.x,
+            rag.torso.position.y - worldEntities.goal.y
+          );
+          if (distGoal < 64) {
+            completeCurrentLevel();
+          }
+        }
+
+        // 9. Pit Fall Boundary Check
+        if (rag.torso.position.y > state.levelConfig.bounds.height + 80) {
+          sfx.hurt();
+          state.camera.shake = 10;
+          respawnAtCheckpoint();
+        }
+      }
+
+      function completeCurrentLevel() {
+        state.levelCleared = true;
+        state.clearTimer = 1.9;
+        releaseGrab();
+        sfx.levelClear();
+
+        const g = worldEntities.goal;
+        spawnParticles(g.x, g.y, '#4ade80', 32);
+        spawnParticles(g.x, g.y, '#fde047', 24);
+
+        // Save best time & unlock next stage
+        const prevBest = saveData.bestTimes[state.levelNum];
+        if (!prevBest || state.levelTime < prevBest) {
+          saveData.bestTimes[state.levelNum] = Math.floor(state.levelTime);
+        }
+        if (state.levelNum + 1 > saveData.highestUnlocked) {
+          saveData.highestUnlocked = state.levelNum + 1;
+        }
+        persistSave();
+
+        showBanner(
+          `STAGE ${state.levelNum} CLEAR!`,
+          `Time: ${formatTime(state.levelTime)} • Advancing to Stage ${state.levelNum + 1}...`
+        );
+      }
+
+      // =========================================================================
+      // 10. PARTICLE EFFECTS & CAMERA SYSTEM
+      // =========================================================================
+      function spawnParticles(x, y, color, count = 12) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 1.5 + Math.random() * 5.5;
+          state.particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.5,
+            size: 3 + Math.random() * 4,
+            color,
+            life: 0.45 + Math.random() * 0.35,
+            maxLife: 0.8
+          });
+        }
+      }
+
+      function updateParticles(dt) {
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const p = state.particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.18;
+          p.life -= dt;
+          if (p.life <= 0) {
+            state.particles.splice(i, 1);
+          }
+        }
+      }
+
+      function updateCamera(viewW, viewH) {
+        const rag = worldEntities.ragdoll;
+        if (!rag || !state.levelConfig) return;
+
+        // Look-ahead based on velocity and facing
+        const lookAheadX = rag.facing * 90 + rag.torso.velocity.x * 14;
+        const targetX = rag.torso.position.x + lookAheadX - viewW * 0.46;
+        const targetY = rag.torso.position.y - viewH * 0.54;
+
+        const maxCamX = Math.max(0, state.levelConfig.bounds.width - viewW);
+        const maxCamY = Math.max(0, state.levelConfig.bounds.height - viewH);
+
+        const clampedX = Math.max(0, Math.min(maxCamX, targetX));
+        const clampedY = Math.max(-180, Math.min(maxCamY, targetY));
+
+        state.camera.x += (clampedX - state.camera.x) * 0.1;
+        state.camera.y += (clampedY - state.camera.y) * 0.1;
+
+        if (state.camera.shake > 0) {
+          state.camera.shake *= 0.86;
+          if (state.camera.shake < 0.3) state.camera.shake = 0;
+        }
+      }
+
+      // =========================================================================
+      // 11. HIGH-DPI CANVAS RENDERER
+      // =========================================================================
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = Math.floor(rect.width * dpr);
+        canvas.height = Math.floor(rect.height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      function getEquippedSkin() {
+        return SKINS.find((s) => s.id === saveData.equippedSkin) || SKINS[0];
+      }
+
+      function drawLimbSegment(body, width, height, color, jointColor) {
+        ctx.save();
+        ctx.translate(body.position.x, body.position.y);
+        ctx.rotate(body.angle);
+
+        ctx.fillStyle = color;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+
+        ctx.beginPath();
+        ctx.roundRect(-width / 2, -height / 2, width, height, width * 0.45);
+        ctx.fill();
+        ctx.stroke();
+
+        // Visible mechanical joint bolt
+        ctx.fillStyle = jointColor;
+        ctx.beginPath();
+        ctx.arc(0, -height * 0.32, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawRagdoll(rag) {
+        if (!rag) return;
+        const skin = getEquippedSkin();
+
+        // Flash white/red briefly when hurt
+        const isFlashing = state.hurtTimer > 0 && Math.floor(state.hurtTimer * 18) % 2 === 0;
+        const torsoCol = isFlashing ? '#ef4444' : skin.torso;
+        const headCol = isFlashing ? '#fca5a5' : skin.head;
+
+        // Back Arm & Back Leg
+        drawLimbSegment(rag.upperArmL, 11, 24, skin.upperLimb, skin.joint);
+        drawLimbSegment(rag.lowerArmL, 10, 22, skin.lowerLimb, skin.joint);
+        drawLimbSegment(rag.upperLegL, 12, 26, skin.upperLimb, skin.joint);
+        drawLimbSegment(rag.lowerLegL, 11, 26, skin.lowerLimb, skin.joint);
+
+        // Torso
+        ctx.save();
+        ctx.translate(rag.torso.position.x, rag.torso.position.y);
+        ctx.rotate(rag.torso.angle);
+        ctx.fillStyle = torsoCol;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(-13, -23, 26, 46, 9);
+        ctx.fill();
+        ctx.stroke();
+
+        // Chest Core Emblem
+        ctx.fillStyle = skin.joint;
+        ctx.beginPath();
+        ctx.arc(0, -4, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Front Leg & Front Arm
+        drawLimbSegment(rag.upperLegR, 12, 26, skin.upperLimb, skin.joint);
+        drawLimbSegment(rag.lowerLegR, 11, 26, skin.lowerLimb, skin.joint);
+        drawLimbSegment(rag.upperArmR, 11, 24, skin.upperLimb, skin.joint);
+        drawLimbSegment(rag.lowerArmR, 10, 22, skin.lowerLimb, skin.joint);
+
+        // Head & Dynamic Facial Expression
+        ctx.save();
+        ctx.translate(rag.head.position.x, rag.head.position.y);
+        ctx.rotate(rag.head.angle);
+
+        ctx.fillStyle = headCol;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Headband / Visor
+        ctx.fillStyle = skin.joint;
+        ctx.fillRect(-15, -8, 30, 5);
+
+        // Eyes (Adjust expression for stunned vs active)
+        const eyeOffsetX = rag.facing * 5;
+        ctx.fillStyle = skin.visor;
+        if (state.ragdollStunTimer > 0) {
+          // Dizzy X eyes
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = skin.visor;
+          ctx.beginPath();
+          ctx.moveTo(eyeOffsetX - 5, -2);
+          ctx.lineTo(eyeOffsetX - 1, 2);
+          ctx.moveTo(eyeOffsetX - 1, -2);
+          ctx.lineTo(eyeOffsetX - 5, 2);
+          ctx.moveTo(eyeOffsetX + 2, -2);
+          ctx.lineTo(eyeOffsetX + 6, 2);
+          ctx.moveTo(eyeOffsetX + 6, -2);
+          ctx.lineTo(eyeOffsetX + 2, 2);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(eyeOffsetX - 3, 0, 2.3, 0, Math.PI * 2);
+          ctx.arc(eyeOffsetX + 4, 0, 2.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Draw Grab Tether Line if grabbing a crate
+        if (state.grabConstraint && state.grabbedBody) {
+          ctx.save();
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(rag.torso.position.x, rag.torso.position.y);
+          ctx.lineTo(state.grabbedBody.position.x, state.grabbedBody.position.y);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function renderScene() {
+        const viewW = canvas.clientWidth;
+        const viewH = canvas.clientHeight;
+
+        ctx.clearRect(0, 0, viewW, viewH);
+
+        // Parallax Background Grid & Distant Pillars
+        ctx.save();
+        const gridSpacing = 90;
+        const offsetX = -(state.camera.x * 0.35) % gridSpacing;
+        const offsetY = -(state.camera.y * 0.35) % gridSpacing;
+
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
+        ctx.lineWidth = 1;
+        for (let gx = offsetX; gx < viewW; gx += gridSpacing) {
+          ctx.beginPath();
+          ctx.moveTo(gx, 0);
+          ctx.lineTo(gx, viewH);
+          ctx.stroke();
+        }
+        for (let gy = offsetY; gy < viewH; gy += gridSpacing) {
+          ctx.beginPath();
+          ctx.moveTo(0, gy);
+          ctx.lineTo(viewW, gy);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Apply Camera Transform + Screen Shake
+        const shakeX = state.camera.shake ? (Math.random() - 0.5) * state.camera.shake : 0;
+        const shakeY = state.camera.shake ? (Math.random() - 0.5) * state.camera.shake : 0;
+
+        ctx.save();
+        ctx.translate(-state.camera.x + shakeX, -state.camera.y + shakeY);
+
+        // 1. Goal Exit Portal
+        if (worldEntities.goal) {
+          const g = worldEntities.goal;
+          const rOuter = 38 + Math.sin(g.pulse) * 5;
+          const grad = ctx.createRadialGradient(g.x, g.y, 6, g.x, g.y, rOuter);
+          grad.addColorStop(0, '#ffffff');
+          grad.addColorStop(0.4, '#4ade80');
+          grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(g.x, g.y, rOuter, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#a7f3d0';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(g.x, g.y, 24, g.pulse, g.pulse + Math.PI * 1.4);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ecfdf5';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('GOAL', g.x, g.y - 42);
+        }
+
+        // 2. Checkpoints
+        worldEntities.checkpoints.forEach((cp) => {
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(cp.x - 3, cp.y - 68, 6, 68);
+
+          ctx.fillStyle = cp.activated ? '#22c55e' : '#64748b';
+          ctx.beginPath();
+          ctx.moveTo(cp.x + 3, cp.y - 66);
+          ctx.lineTo(cp.x + 34, cp.y - 54);
+          ctx.lineTo(cp.x + 3, cp.y - 42);
+          ctx.closePath();
+          ctx.fill();
+        });
+
+        // 3. Static Platforms
+        worldEntities.platforms.forEach((p) => {
+          const pos = p.body.position;
+          ctx.fillStyle = '#1e293b';
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(pos.x - p.w / 2, pos.y - p.h / 2, p.w, p.h, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          // Top neon turf/trim
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.roundRect(pos.x - p.w / 2, pos.y - p.h / 2, p.w, 6, [8, 8, 0, 0]);
+          ctx.fill();
+        });
+
+        // 4. Moving Platforms
+        worldEntities.movingPlatforms.forEach((mp) => {
+          const pos = mp.body.position;
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = '#a855f7';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.roundRect(pos.x - mp.w / 2, pos.y - mp.h / 2, mp.w, mp.h, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#c084fc';
+          ctx.fillRect(pos.x - mp.w * 0.35, pos.y - 3, mp.w * 0.7, 6);
+        });
+
+        // 5. Pressure Switches
+        worldEntities.switches.forEach((sw) => {
+          // Base housing
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(sw.x - sw.w / 2 - 4, sw.y - 4, sw.w + 8, 12);
+
+          // Moving pressure plate
+          ctx.fillStyle = sw.pressed ? '#4ade80' : sw.color;
+          ctx.beginPath();
+          ctx.roundRect(sw.x - sw.w / 2, sw.y - 12 + sw.pressDepth, sw.w, 12, 4);
+          ctx.fill();
+        });
+
+        // 6. Switch-Controlled Gates / Bridges
+        worldEntities.gates.forEach((g) => {
+          const pos = g.body.position;
+          ctx.fillStyle = g.isOpen ? 'rgba(56, 189, 248, 0.35)' : g.color;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(pos.x - g.w / 2, pos.y - g.h / 2, g.w, g.h, 6);
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        // 7. Spring Bounce Pads
+        worldEntities.bouncePads.forEach((bp) => {
+          const lift = bp.springAnim * 12;
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(bp.x - bp.w / 2 + 8, bp.y - 4, bp.w - 16, 14);
+
+          ctx.fillStyle = '#22c55e';
+          ctx.strokeStyle = '#bbf7d0';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(bp.x - bp.w / 2, bp.y - 12 - lift, bp.w, 12, 6);
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        // 8. Seesaws
+        worldEntities.seesaws.forEach((ss) => {
+          ctx.save();
+          ctx.translate(ss.plank.position.x, ss.plank.position.y);
+          ctx.rotate(ss.plank.angle);
+          ctx.fillStyle = '#f59e0b';
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(-ss.w / 2, -ss.h / 2, ss.w, ss.h, 6);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+
+          // Pivot triangle
+          ctx.fillStyle = '#64748b';
+          ctx.beginPath();
+          ctx.moveTo(ss.x, ss.y);
+          ctx.lineTo(ss.x - 16, ss.y + 26);
+          ctx.lineTo(ss.x + 16, ss.y + 26);
+          ctx.closePath();
+          ctx.fill();
+        });
+
+        // 9. Pushable Crates
+        worldEntities.crates.forEach((c) => {
+          ctx.save();
+          ctx.translate(c.body.position.x, c.body.position.y);
+          ctx.rotate(c.body.angle);
+          const half = c.size / 2;
+
+          ctx.fillStyle = '#d97706';
+          ctx.strokeStyle = '#fef3c7';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.roundRect(-half, -half, c.size, c.size, 7);
+          ctx.fill();
+          ctx.stroke();
+
+          // Crate cross brace
+          ctx.strokeStyle = '#92400e';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(-half + 6, -half + 6);
+          ctx.lineTo(half - 6, half - 6);
+          ctx.moveTo(half - 6, -half + 6);
+          ctx.lineTo(-half + 6, half - 6);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // 10. Hazards
+        worldEntities.hazards.forEach((hz) => {
+          if (hz.type === 'spikes') {
+            const count = Math.floor(hz.w / 18);
+            const startX = hz.x - hz.w / 2;
+            ctx.fillStyle = '#ef4444';
+            for (let i = 0; i < count; i++) {
+              const sx = startX + i * 18;
+              ctx.beginPath();
+              ctx.moveTo(sx, hz.y + 10);
+              ctx.lineTo(sx + 9, hz.y - 12);
+              ctx.lineTo(sx + 18, hz.y + 10);
+              ctx.closePath();
+              ctx.fill();
+            }
+          } else if (hz.type === 'saw') {
+            const pos = hz.body.position;
+            ctx.save();
+            ctx.translate(pos.x, pos.y);
+            ctx.rotate(hz.rot);
+            ctx.fillStyle = '#ef4444';
+            ctx.strokeStyle = '#fca5a5';
+            ctx.lineWidth = 2;
+
+            const teeth = 10;
+            ctx.beginPath();
+            for (let i = 0; i < teeth * 2; i++) {
+              const r = i % 2 === 0 ? hz.radius : hz.radius * 0.68;
+              const a = (i * Math.PI) / teeth;
+              const px = Math.cos(a) * r;
+              const py = Math.sin(a) * r;
+              if (i === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(0, 0, hz.radius * 0.28, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          } else if (hz.type === 'pendulum') {
+            const pos = hz.body.position;
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(hz.anchorX, hz.anchorY);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+
+            ctx.fillStyle = '#ef4444';
+            ctx.strokeStyle = '#fecaca';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y, hz.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        });
+
+        // 11. Collectible Stars / Coins
+        worldEntities.coins.forEach((c) => {
+          if (c.collected) return;
+          const cy = c.y + Math.sin(c.bob) * 5;
+          ctx.save();
+          ctx.translate(c.x, cy);
+          ctx.fillStyle = '#facc15';
+          ctx.strokeStyle = '#fef9c3';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          for (let i = 0; i < 10; i++) {
+            const r = i % 2 === 0 ? 13 : 6;
+            const a = (i * Math.PI) / 5 - Math.PI / 2;
+            const px = Math.cos(a) * r;
+            const py = Math.sin(a) * r;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // 12. Joined Ragdoll Hero (Binko)
+        drawRagdoll(worldEntities.ragdoll);
+
+        // 13. Particles
+        state.particles.forEach((p) => {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 12. UI, HUD, MODALS & FIXED-TIMESTEP GAME LOOP
+      // =========================================================================
+      const hudLevel = document.getElementById('hud-level');
+      const hudTimer = document.getElementById('hud-timer');
+      const hudCoins = document.getElementById('hud-coins');
+      const integrityFill = document.getElementById('integrity-fill');
+      const btnSound = document.getElementById('btn-sound');
+
+      function formatTime(sec) {
+        const total = Math.max(0, Math.floor(sec));
+        const m = String(Math.floor(total / 60)).padStart(2, '0');
+        const s = String(total % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      function updateHUD() {
+        if (state.levelConfig) {
+          hudLevel.textContent = `LVL ${state.levelNum}: ${state.levelConfig.name}`;
+        }
+        hudTimer.textContent = formatTime(state.levelTime);
+        hudCoins.textContent = saveData.totalCoins;
+        integrityFill.style.width = `${state.integrity}%`;
+        integrityFill.style.background =
+          state.integrity > 50
+            ? 'linear-gradient(90deg, #22c55e, #4ade80)'
+            : 'linear-gradient(90deg, #ef4444, #f97316)';
+        btnSound.textContent = sfx.muted ? '🔇' : '🔊';
+      }
+
+      let bannerTimeout = null;
+      function showBanner(title, sub) {
+        const el = document.getElementById('banner-overlay');
+        document.getElementById('banner-title').textContent = title;
+        document.getElementById('banner-sub').textContent = sub;
+        el.classList.add('visible');
+        clearTimeout(bannerTimeout);
+        bannerTimeout = setTimeout(() => {
+          el.classList.remove('visible');
+        }, 2200);
+      }
+
+      // Render Level Select Modal Grid
+      function renderLevelGrid() {
+        const grid = document.getElementById('level-grid');
+        grid.innerHTML = '';
+
+        const totalShown = Math.max(12, saveData.highestUnlocked + 2);
+        for (let i = 1; i <= totalShown; i++) {
+          const cfg = getLevelConfig(i);
+          const unlocked = i <= saveData.highestUnlocked;
+          const best = saveData.bestTimes[i];
+
+          const card = document.createElement('div');
+          card.className = `lvl-card ${unlocked ? '' : 'locked'} ${i === state.levelNum ? 'active-lvl' : ''}`;
+          card.innerHTML = `
+            <div class="lvl-num">STAGE ${i} ${unlocked ? '' : '🔒'}</div>
+            <div class="lvl-name">${cfg.name}</div>
+            <div class="lvl-meta">
+              <span>${best !== undefined ? '⏱️ ' + formatTime(best) : 'New'}</span>
+              <span>${i > 10 ? '♾️' : '★'}</span>
+            </div>
+          `;
+
+          if (unlocked) {
+            card.addEventListener('click', () => {
+              sfx.switchClick(true);
+              document.getElementById('levels-modal').classList.add('hidden');
+              document.getElementById('start-modal').classList.add('hidden');
+              state.playing = true;
+              loadLevel(i, false);
+            });
+          }
+          grid.appendChild(card);
+        }
+      }
+
+      // Render Skins Modal Grid
+      function renderSkinGrid() {
+        const grid = document.getElementById('skin-grid');
+        document.getElementById('modal-coins-count').textContent = saveData.totalCoins;
+        grid.innerHTML = '';
+
+        SKINS.forEach((skin) => {
+          const isUnlocked = saveData.unlockedSkins.includes(skin.id);
+          const isEquipped = saveData.equippedSkin === skin.id;
+
+          const card = document.createElement('div');
+          card.className = `skin-card ${isEquipped ? 'equipped' : ''}`;
+          card.innerHTML = `
+            <div class="skin-swatch" style="background: linear-gradient(135deg, ${skin.head} 45%, ${skin.torso} 55%);"></div>
+            <div class="skin-title">${skin.name}</div>
+            <div class="skin-status">
+              ${isEquipped ? '✔ EQUIPPED' : isUnlocked ? 'CLICK TO EQUIP' : `⭐ ${skin.cost} STARS`}
+            </div>
+          `;
+
+          card.addEventListener('click', () => {
+            if (isUnlocked) {
+              saveData.equippedSkin = skin.id;
+              persistSave();
+              sfx.switchClick(true);
+              renderSkinGrid();
+            } else if (saveData.totalCoins >= skin.cost) {
+              saveData.totalCoins -= skin.cost;
+              saveData.unlockedSkins.push(skin.id);
+              saveData.equippedSkin = skin.id;
+              persistSave();
+              sfx.checkpoint();
+              updateHUD();
+              renderSkinGrid();
+            } else {
+              sfx.hurt();
+              showBanner('NOT ENOUGH STARS', `Collect ${skin.cost - saveData.totalCoins} more stars!`);
+            }
+          });
+
+          grid.appendChild(card);
+        });
+      }
+
+      // Button Event Wiring
+      document.getElementById('btn-play-start').addEventListener('click', () => {
+        sfx.init();
+        sfx.switchClick(true);
+        document.getElementById('start-modal').classList.add('hidden');
+        state.playing = true;
+        loadLevel(saveData.currentLevel || 1, false);
+      });
+
+      document.getElementById('btn-restart').addEventListener('click', () => {
+        if (!state.playing) return;
+        restartLevel(false);
+      });
+
+      const openLevels = () => {
+        sfx.switchClick(true);
+        renderLevelGrid();
+        document.getElementById('levels-modal').classList.remove('hidden');
+      };
+
+      const openSkins = () => {
+        sfx.switchClick(true);
+        renderSkinGrid();
+        document.getElementById('skins-modal').classList.remove('hidden');
+      };
+
+      document.getElementById('btn-levels').addEventListener('click', openLevels);
+      document.getElementById('btn-open-levels-start').addEventListener('click', openLevels);
+      document.getElementById('btn-close-levels').addEventListener('click', () => {
+        document.getElementById('levels-modal').classList.add('hidden');
+      });
+
+      document.getElementById('btn-skins').addEventListener('click', openSkins);
+      document.getElementById('btn-open-skins-start').addEventListener('click', openSkins);
+      document.getElementById('btn-close-skins').addEventListener('click', () => {
+        document.getElementById('skins-modal').classList.add('hidden');
+      });
+
+      btnSound.addEventListener('click', () => {
+        sfx.muted = !sfx.muted;
+        saveData.muted = sfx.muted;
+        persistSave();
+        updateHUD();
+        if (!sfx.muted) sfx.switchClick(true);
+      });
+
+      // Preload Level 1 in background behind Start Modal
+      loadLevel(saveData.currentLevel || 1, false);
+
+      // =========================================================================
+      // 13. LOCKED 60 FPS MAIN LOOP
+      // =========================================================================
+      let lastTimestamp = performance.now();
+      let accumulator = 0;
+      const FIXED_STEP = 1 / 60;
+
+      function gameLoop(now) {
+        const rawDt = (now - lastTimestamp) / 1000;
+        lastTimestamp = now;
+        const clampedDt = Math.min(rawDt, 0.05);
+
+        if (state.playing) {
+          accumulator += clampedDt;
+          while (accumulator >= FIXED_STEP) {
+            Engine.update(engine, FIXED_STEP * 1000);
+            updateRagdollControl(FIXED_STEP);
+            updateStageMechanisms(FIXED_STEP, now / 1000);
+            updateParticles(FIXED_STEP);
+
+            if (!state.levelCleared) {
+              state.levelTime += FIXED_STEP;
+            } else {
+              state.clearTimer -= FIXED_STEP;
+              if (state.clearTimer <= 0) {
+                loadLevel(state.levelNum + 1, false);
+              }
+            }
+
+            accumulator -= FIXED_STEP;
+          }
+
+          hudTimer.textContent = formatTime(state.levelTime);
+        }
+
+        updateCamera(canvas.clientWidth, canvas.clientHeight);
+        renderScene();
+        requestAnimationFrame(gameLoop);
+      }
+
+      requestAnimationFrame(gameLoop);
+    })();
+  </script>
+</body>
+</html>
